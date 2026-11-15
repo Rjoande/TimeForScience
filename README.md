@@ -21,7 +21,7 @@ A magnetometer reading over Kerbin takes seconds. A first survey of a distant bi
 Works with stock science modules plus:
 
 - **DMagicScienceAnimate** and **Universal Storage 2**'s own science modules (both use an independent deploy path from stock, detected and handled directly, not just tolerated).
-- **`[x]_Science!`**.
+- **`[x]_Science!`**: from version 6.0.4 its Here and Now window shows how long each experiment will take, next to its science value.
 - **ContractConfigurator**, **ResearchBodies**, **SCANsat**, **FinalFrontier**, **Strategia**: verified, no conflicts.
 - **AGExt / KRAB / KRILL** action-group triggered deploys.
 
