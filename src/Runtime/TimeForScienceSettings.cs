@@ -95,7 +95,7 @@ namespace TimeForScience
                 return 0f;
             }
 
-            if (ScienceExclusions.IsExcludedFromEC(experiment.id))
+            if (!ExperimentRules.GetRule(experiment.id).DrawsEC)
             {
                 return 0f;
             }

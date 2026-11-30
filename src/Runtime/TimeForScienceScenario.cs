@@ -359,7 +359,7 @@ namespace TimeForScience
                     }
                     else if (TimeForScienceSettings.BankedProgressEnabled
                         && run.Rerunnable
-                        && !ScienceExclusions.IsExcludedFromBanking(run.ExperimentId)
+                        && ExperimentRules.GetRule(run.ExperimentId).Banks
                         && !string.IsNullOrEmpty(currentSubjectId)
                         && (int)currentSituation == run.Situation
                         && VesselHasScienceContainer(ownerVessel))
@@ -889,7 +889,7 @@ namespace TimeForScience
                 return false;
             }
 
-            if (ScienceExclusions.IsExcludedFromTimer(module.experimentID))
+            if (ExperimentRules.GetRule(module.experimentID).IsInstant)
             {
                 return false;
             }
@@ -933,12 +933,11 @@ namespace TimeForScience
                 scienceValue = ScienceTiming.ComputeScienceValue(experiment, body, situation, biome, subjectId, module.scienceValueRatio);
             }
 
-            if (scienceValue < ScienceTiming.ScienceEpsilon)
+            seconds = ScienceTiming.ComputeRunSeconds(experiment.id, subjectId, scienceValue, situation);
+            if (seconds <= 0)
             {
                 return false;
             }
-
-            seconds = ScienceTiming.ComputeRunSeconds(scienceValue, situation);
 
             double banked = Instance?.FindBank(module.part.flightID, module.part.Modules.IndexOf(module), subjectId)?.BankedSeconds ?? 0;
             if (banked > 0)
@@ -1015,7 +1014,7 @@ namespace TimeForScience
             int rowCount = Patch_InjectCancelEvent.BankRowCount;
             bool eligible = TimeForScienceSettings.BankedProgressEnabled
                 && module.rerunnable
-                && !ScienceExclusions.IsExcludedFromBanking(module.experimentID)
+                && ExperimentRules.GetRule(module.experimentID).Banks
                 && VesselHasScienceContainer(module.vessel);
 
             var rows = new List<string>();
@@ -1105,7 +1104,12 @@ namespace TimeForScience
                 return -1;
             }
 
-            double neededSeconds = ScienceTiming.ComputeRunSeconds(scienceValue, situation);
+            double neededSeconds = ScienceTiming.ComputeRunSeconds(bank.ExperimentId, bank.SubjectId, scienceValue, situation);
+            if (neededSeconds <= 0)
+            {
+                return -1;
+            }
+
             return System.Math.Max(0, neededSeconds - bank.BankedSeconds);
         }
     }

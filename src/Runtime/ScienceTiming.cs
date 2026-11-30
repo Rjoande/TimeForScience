@@ -7,7 +7,8 @@ namespace TimeForScience
     /// DMagic and US2 deploy paths.</summary>
     internal static class ScienceTiming
     {
-        // Below this, a run is considered "free": instantaneous, untouched.
+        // Below this a run yields no science: instantaneous unless its rule
+        // says to run anyway (fixed time, "always").
         internal const float ScienceEpsilon = 0.01f;
 
         internal static ExperimentSituations ComputeCurrentSituation(Vessel vessel)
@@ -55,11 +56,52 @@ namespace TimeForScience
             return ResearchAndDevelopment.GetScienceValue(dataAmount, scienceValueRatio, subject, 1f);
         }
 
+        /// <summary>Run duration for this experiment and subject under its
+        /// rule, given the science the run would yield now. 0 = instantaneous.</summary>
+        internal static double ComputeRunSeconds(string experimentId, string subjectId, float scienceValue, ExperimentSituations situation)
+        {
+            ExperimentRule rule = ExperimentRules.GetRule(experimentId);
+            bool hasScience = scienceValue >= ScienceEpsilon;
+
+            switch (rule.Time)
+            {
+                case TimeMode.Instant:
+                    return 0;
+                case TimeMode.Multiplier:
+                    return hasScience ? NormalSeconds(scienceValue, situation) * rule.Multiplier : 0;
+                case TimeMode.Fixed:
+                    switch (rule.FixedMode)
+                    {
+                        case FixedTimeMode.Always:
+                            return rule.FixedTime;
+                        case FixedTimeMode.Constant:
+                            return hasScience ? rule.FixedTime : 0;
+                        default:
+                            return hasScience ? rule.FixedTime * RemainingFraction(subjectId) : 0;
+                    }
+                default:
+                    return hasScience ? NormalSeconds(scienceValue, situation) : 0;
+            }
+        }
+
         /// <summary>Placeholder balancing: one second of run time per point of
         /// science value, scaled by the experiment situation's category.</summary>
-        internal static double ComputeRunSeconds(float scienceValue, ExperimentSituations situation)
+        private static double NormalSeconds(float scienceValue, ExperimentSituations situation)
         {
             return Math.Max(scienceValue, 0f) * SecondsPerScience(Category(situation));
+        }
+
+        /// <summary>Share of the subject's science still unclaimed: 1 for a
+        /// subject never recorded (or with no R&amp;D, as in Sandbox).</summary>
+        private static double RemainingFraction(string subjectId)
+        {
+            ScienceSubject subject = ResearchAndDevelopment.GetSubjectByID(subjectId);
+            if (subject == null || subject.scienceCap <= 0f)
+            {
+                return 1.0;
+            }
+
+            return Math.Min(Math.Max(1.0 - subject.science / subject.scienceCap, 0.0), 1.0);
         }
 
         private enum TimeCategory { Space, Atmosphere, Surface }
@@ -93,27 +135,11 @@ namespace TimeForScience
             }
         }
 
-        /// <summary>Formats as "1h 12m 54s"/"1m 39s"/"39s", dropping leading
-        /// zero units. No stock utility fits: KSPUtil.PrintTimeCompact uses the
-        /// in-game calendar's 6-hour days instead of plain h/m/s.</summary>
+        /// <summary>Formats with the game's own time formatter (localized units,
+        /// Kerbin/Earth days, Kronometer calendars), three units at most.</summary>
         internal static string FormatRemaining(double secondsRemaining)
         {
-            int total = (int)Math.Ceiling(Math.Max(secondsRemaining, 0));
-            int hours = total / 3600;
-            int minutes = total % 3600 / 60;
-            int seconds = total % 60;
-
-            if (hours > 0)
-            {
-                return $"{hours}h {minutes}m {seconds}s";
-            }
-
-            if (minutes > 0)
-            {
-                return $"{minutes}m {seconds}s";
-            }
-
-            return $"{seconds}s";
+            return KSPUtil.PrintTime(Math.Ceiling(Math.Max(secondsRemaining, 0)), 3, false);
         }
     }
 }

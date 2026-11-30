@@ -39,7 +39,7 @@ namespace TimeForScience
                 return false;
             }
 
-            if (ScienceExclusions.IsExcludedFromTimer(__instance.experiment.id))
+            if (ExperimentRules.GetRule(__instance.experiment.id).IsInstant)
             {
                 return true;
             }
@@ -54,12 +54,12 @@ namespace TimeForScience
             float dataAmount = __instance.experiment.baseValue * __instance.experiment.dataScale;
             float scienceValue = ScienceTiming.ComputeScienceValueForData(dataAmount, __instance.experiment, body, situation, biome, subjectId, 1f);
 
-            if (scienceValue < ScienceTiming.ScienceEpsilon)
+            double seconds = ScienceTiming.ComputeRunSeconds(__instance.experiment.id, subjectId, scienceValue, situation);
+            if (seconds <= 0)
             {
                 return true;
             }
 
-            double seconds = ScienceTiming.ComputeRunSeconds(scienceValue, situation);
             float ecRate = TimeForScienceSettings.ComputeECRate(__instance.experiment);
             scenario.TryRegisterRun(__instance, subjectId, body.name, situation, seconds, showDialog: !silent,
                 biome, dataAmount, __instance.xmitDataScalar, scienceValueRatio: 1f, isDMagic: false,

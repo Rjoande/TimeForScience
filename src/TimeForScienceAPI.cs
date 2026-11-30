@@ -10,7 +10,8 @@ namespace TimeForScience
         public const int ApiVersion = 1;
 
         /// <summary>Seconds a stock-module run of this subject would take right
-        /// now; 0 when instantaneous (mod inactive, excluded, or ~no science).</summary>
+        /// now under its experiment rule; 0 when instantaneous (mod inactive,
+        /// instant rule, or no science left unless the rule runs anyway).</summary>
         public static double EstimateSeconds(ScienceExperiment experiment, ScienceSubject subject, ExperimentSituations situation)
         {
             if (experiment == null || subject == null || !TimeForScienceSettings.ModActive)
@@ -18,23 +19,18 @@ namespace TimeForScience
                 return 0;
             }
 
-            if (ScienceExclusions.IsExcludedFromTimer(experiment.id))
+            if (ExperimentRules.GetRule(experiment.id).IsInstant)
             {
                 return 0;
             }
 
             float dataAmount = experiment.baseValue * experiment.dataScale;
             float scienceValue = ResearchAndDevelopment.GetScienceValue(dataAmount, 1f, subject, 1f);
-            if (scienceValue < ScienceTiming.ScienceEpsilon)
-            {
-                return 0;
-            }
-
-            return ScienceTiming.ComputeRunSeconds(scienceValue, situation);
+            return ScienceTiming.ComputeRunSeconds(experiment.id, subject.id, scienceValue, situation);
         }
 
-        /// <summary>Formats seconds as "1h 12m 54s"/"1m 39s"/"39s", the same
-        /// format TimeForScience uses on part action window buttons.</summary>
+        /// <summary>Formats seconds with the game's time formatter (e.g.
+        /// "1h, 12m, 54s"), the same format TimeForScience uses in the PAW.</summary>
         public static string FormatDuration(double seconds)
         {
             return ScienceTiming.FormatRemaining(seconds);

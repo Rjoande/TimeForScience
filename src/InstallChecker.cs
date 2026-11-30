@@ -37,6 +37,11 @@ namespace TimeForScience
             // whole addon for one call. Safe even if RealBattery is absent.
             RealBatteryPowerLedgerWrapper.Init();
 
+            // Same reason: the rules need GameDatabase and MM done, which
+            // the main menu guarantees.
+            ExperimentRules.Initialize();
+            ExperimentRules.ShowLegacyNoticeIfNeeded();
+
             // Detect this mod's DLL loaded from anywhere other than the expected path
             // (also catches duplicate copies, since only one can be in the right place).
             var assemblies = AssemblyLoader.loadedAssemblies

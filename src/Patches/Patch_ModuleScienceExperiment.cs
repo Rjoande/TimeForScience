@@ -63,7 +63,7 @@ namespace TimeForScience
                 return false;
             }
 
-            if (ScienceExclusions.IsExcludedFromTimer(module.experimentID))
+            if (ExperimentRules.GetRule(module.experimentID).IsInstant)
             {
                 return true;
             }
@@ -74,12 +74,12 @@ namespace TimeForScience
             string subjectId = ScienceTiming.ComputeSubjectId(module.experiment, body, situation, biome);
             float scienceValue = ScienceTiming.ComputeScienceValue(module.experiment, body, situation, biome, subjectId, module.scienceValueRatio);
 
-            if (scienceValue < ScienceTiming.ScienceEpsilon)
+            double seconds = ScienceTiming.ComputeRunSeconds(module.experimentID, subjectId, scienceValue, situation);
+            if (seconds <= 0)
             {
                 return true;
             }
 
-            double seconds = ScienceTiming.ComputeRunSeconds(scienceValue, situation);
             bool showDialogAfter = StockReflection.GetShowDialogAfter(module);
             float dataAmount = module.experiment.baseValue * module.experiment.dataScale;
             float ecRate = TimeForScienceSettings.ComputeECRate(module.experiment);
