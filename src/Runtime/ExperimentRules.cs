@@ -37,6 +37,7 @@ namespace TimeForScience
 
         private static readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
         private static Dictionary<string, ExperimentRule> defaults;
+        private static Dictionary<string, string> defaultSources;
         private static bool initialized;
         private static bool legacyNoticeDismissed;
         private static LegacyNotice pendingNotice;
@@ -64,6 +65,62 @@ namespace TimeForScience
             }
 
             return DefaultFor(experimentId);
+        }
+
+        /// <summary>Bumped at every rule change, so views know to refresh.</summary>
+        internal static int Version { get; private set; }
+
+        /// <summary>The current default of an experiment.</summary>
+        internal static ExperimentRule GetDefault(string experimentId)
+        {
+            return DefaultFor(experimentId);
+        }
+
+        /// <summary>The file holding an experiment's default node, e.g.
+        /// TimeForScience/Config/Defaults.cfg; null for the base rule.</summary>
+        internal static string GetDefaultSource(string experimentId)
+        {
+            DefaultFor(experimentId);
+            string source;
+            return experimentId != null && defaultSources.TryGetValue(experimentId, out source) ? source : null;
+        }
+
+        /// <summary>True when the rule in use differs from the current default.</summary>
+        internal static bool IsCustomised(string experimentId)
+        {
+            return !GetRule(experimentId).SameAs(DefaultFor(experimentId));
+        }
+
+        /// <summary>Replaces the rule of one experiment and saves the file.</summary>
+        internal static void SetRule(string experimentId, ExperimentRule rule)
+        {
+            if (string.IsNullOrEmpty(experimentId) || rule == null)
+            {
+                return;
+            }
+            EnsureInitialized();
+
+            Entry entry;
+            if (!entries.TryGetValue(experimentId, out entry))
+            {
+                entry = new Entry { Default = DefaultFor(experimentId) };
+                entries[experimentId] = entry;
+            }
+            entry.Rule = rule.Clone();
+            Version++;
+            Save();
+        }
+
+        /// <summary>Puts every rule, installed or not, back to its default.</summary>
+        internal static void ResetAll()
+        {
+            EnsureInitialized();
+            foreach (KeyValuePair<string, Entry> pair in entries)
+            {
+                pair.Value.Rule = DefaultFor(pair.Key);
+            }
+            Version++;
+            Save();
         }
 
         /// <summary>Loads the rules file, imports Config/Exclusions.cfg on the
@@ -167,13 +224,15 @@ namespace TimeForScience
             if (defaults == null)
             {
                 defaults = new Dictionary<string, ExperimentRule>();
-                foreach (ConfigNode node in GameDatabase.Instance.GetConfigNodes(DefaultNodeName))
+                defaultSources = new Dictionary<string, string>();
+                foreach (UrlDir.UrlConfig config in GameDatabase.Instance.GetConfigs(DefaultNodeName))
                 {
-                    string id = node.GetValue("experimentID");
+                    string id = config.config.GetValue("experimentID");
                     if (!string.IsNullOrEmpty(id))
                     {
                         // Later nodes win, in GameDatabase order.
-                        defaults[id] = ExperimentRule.Load(node);
+                        defaults[id] = ExperimentRule.Load(config.config);
+                        defaultSources[id] = config.parent != null ? config.parent.url + "." + config.parent.fileExtension : null;
                     }
                 }
             }

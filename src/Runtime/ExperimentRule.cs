@@ -122,7 +122,7 @@ namespace TimeForScience
         }
 
         /// <summary>Upper bound for a fixed time: ten years of the game calendar.</summary>
-        private static double MaxFixedTime
+        internal static double MaxFixedTime
         {
             get { return 10.0 * KSPUtil.dateTimeFormatter.Year; }
         }
