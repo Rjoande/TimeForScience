@@ -47,6 +47,40 @@ To install manually, copy the contents of this repository into your `GameData` f
 - Background completion always uses an inbox message; there's no "pop a dialog when you switch back to that vessel" alternative.
 - The Electric Charge rate is a single global multiplier, no separate rate per situation (space/atmosphere/surface).
 
+## Sending logs and screenshots
+
+If a bug is hard to describe, files help more than words. Zip them and upload
+the archive here — no account needed:
+
+**https://www.dropbox.com/request/3yix5g4b6kxagxwebn10**
+
+Name the zip `TimeForScience_<issue number or forum nick>.zip` (for example
+`TimeForScience_issue12.zip`) and mention it in your issue or forum post.
+
+Useful files, in order of importance:
+
+- `KSP.log`, in the KSP folder;
+- `Player.log`:
+  - Windows: `%USERPROFILE%\AppData\LocalLow\Squad\Kerbal Space Program\Player.log`
+  - Linux: `~/.config/unity3d/Squad/Kerbal Space Program/Player.log`
+  - macOS: `~/Library/Logs/Unity/Player.log`
+- the save (`saves/<name>/persistent.sfs`): running observations, including
+  background ones, are stored there, so it is the most useful file when a
+  timer misbehaves;
+- your experiment rules: `GameData/TimeForScience/PluginData/ExperimentRules.txt`
+  (from v0.3.0), or `GameData/TimeForScience/Config/Exclusions.cfg` if you
+  edited it (up to v0.2.5);
+- screenshots (F1, saved in `Screenshots/`), for example of the experiment's
+  right-click menu with the countdown.
+
+Please reproduce the problem in a fresh game session first, then quit KSP
+before zipping, so the logs are complete.
+
+**Privacy.** Logs contain the paths of your KSP install, which on Windows
+usually include your user name. Edit them out if you prefer; it does not
+affect the diagnosis. Dropbox asks for a name and an email before uploading:
+a nickname is fine. Files are deleted once the issue is closed.
+
 ## License
 
 [MIT](LICENSE).
