@@ -56,9 +56,18 @@ namespace TimeForScience
             return ResearchAndDevelopment.GetScienceValue(dataAmount, scienceValueRatio, subject, 1f);
         }
 
+        /// <summary>Science of a run on a subject nobody has recorded yet. Builds a
+        /// detached ScienceSubject: nothing is registered in R&amp;D.</summary>
+        internal static float ComputeFirstRunScienceValue(ScienceExperiment experiment, CelestialBody body, ExperimentSituations situation, string biome, string displayBiome)
+        {
+            var subject = new ScienceSubject(experiment, situation, body, biome, displayBiome);
+            return ResearchAndDevelopment.GetScienceValue(experiment.baseValue * experiment.dataScale, 1f, subject, 1f);
+        }
+
         /// <summary>Run duration for this experiment and subject under its
-        /// rule, given the science the run would yield now. 0 = instantaneous.</summary>
-        internal static double ComputeRunSeconds(string experimentId, string subjectId, float scienceValue, ExperimentSituations situation)
+        /// rule, given the science the run would yield now. 0 = instantaneous.
+        /// firstRun ignores what R&amp;D already holds for the subject.</summary>
+        internal static double ComputeRunSeconds(string experimentId, string subjectId, float scienceValue, ExperimentSituations situation, bool firstRun = false)
         {
             ExperimentRule rule = ExperimentRules.GetRule(experimentId);
             bool hasScience = scienceValue >= ScienceEpsilon;
@@ -77,7 +86,7 @@ namespace TimeForScience
                         case FixedTimeMode.Constant:
                             return hasScience ? rule.FixedTime : 0;
                         default:
-                            return hasScience ? rule.FixedTime * RemainingFraction(subjectId) : 0;
+                            return hasScience ? rule.FixedTime * (firstRun ? 1.0 : RemainingFraction(subjectId)) : 0;
                     }
                 default:
                     return hasScience ? NormalSeconds(scienceValue, situation) : 0;

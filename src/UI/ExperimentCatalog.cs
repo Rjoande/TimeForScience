@@ -11,6 +11,12 @@ namespace TimeForScience
         internal string Title;
         internal string Module;
         internal bool Supported;
+
+        /// <summary>The module can run the experiment again (stock rerunnable).</summary>
+        internal bool Rerunnable;
+
+        /// <summary>A DMagic module, which scales the science by its own level.</summary>
+        internal bool DMagic;
     }
 
     /// <summary>One installed experiment with what the window shows about it.</summary>
@@ -77,7 +83,6 @@ namespace TimeForScience
                     Id = id,
                     Experiment = experiment,
                     Title = string.IsNullOrEmpty(experiment.experimentTitle) ? id : Localizer.Format(experiment.experimentTitle),
-                    Mod = "?",
                 };
                 byId[id] = info;
                 all.Add(info);
@@ -91,6 +96,15 @@ namespace TimeForScience
                 {
                     info.Mod = ModOf(config.parent.url);
                     info.DefinitionFile = config.parent.url + "." + config.parent.fileExtension;
+                }
+            }
+
+            // Only KSP itself adds experiments without a definition (the stock "recovery").
+            foreach (ExperimentInfo info in all)
+            {
+                if (info.DefinitionFile == null)
+                {
+                    info.Mod = "Squad";
                 }
             }
 
@@ -122,6 +136,8 @@ namespace TimeForScience
             string id;
             bool supported;
             string moduleLabel;
+            bool rerunnable = false;
+            bool dmagic = false;
 
             var science = module as ModuleScienceExperiment;
             if (science != null)
@@ -129,6 +145,8 @@ namespace TimeForScience
                 id = science.experimentID;
                 supported = true;
                 moduleLabel = ModuleLabel(module);
+                rerunnable = science.rerunnable;
+                dmagic = DMagicBridge.IsDMagic(module);
             }
             else
             {
@@ -153,7 +171,15 @@ namespace TimeForScience
                 }
             }
 
-            info.Parts.Add(new ExperimentPart { Part = part, Title = title, Module = moduleLabel, Supported = supported });
+            info.Parts.Add(new ExperimentPart
+            {
+                Part = part,
+                Title = title,
+                Module = moduleLabel,
+                Supported = supported,
+                Rerunnable = rerunnable,
+                DMagic = dmagic,
+            });
             info.Handled |= supported;
         }
 

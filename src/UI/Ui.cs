@@ -341,6 +341,155 @@ namespace TimeForScience
             return content;
         }
 
+        private const float DropdownItemHeight = 22f;
+        private static Sprite arrowSprite;
+
+        /// <summary>A drop-down menu (TMP_Dropdown) in the stock skin; its list
+        /// scrolls past maxItems rows. The caption is ours to set: the dropdown
+        /// doesn't write it, so options may carry rich text such as indents.</summary>
+        internal static TMP_Dropdown Dropdown(Transform parent, float prefW, float prefH, int maxItems, out TextMeshProUGUI caption)
+        {
+            UISkinDef skin = Skin;
+            GameObject go = TMP_DefaultControls.CreateDropdown(new TMP_DefaultControls.Resources());
+            go.transform.SetParent(parent, false);
+            go.transform.localScale = Vector3.one;
+            TMP_Dropdown dd = go.GetComponent<TMP_Dropdown>();
+            dd.ClearOptions();
+
+            Image img = go.GetComponent<Image>();
+            img.color = Color.white;
+            img.type = Image.Type.Sliced;
+            ApplyStyle(dd, skin != null ? skin.button : null);
+
+            caption = go.transform.Find("Label").GetComponent<TextMeshProUGUI>();
+            SetupText(caption, "", skin != null ? skin.button : null);
+            caption.alignment = TextAlignmentOptions.MidlineLeft;
+            caption.color = Color.white;
+            var captionRect = (RectTransform)caption.transform;
+            captionRect.offsetMin = new Vector2(8f, 1f);
+            captionRect.offsetMax = new Vector2(-22f, -1f);
+            dd.captionText = null;
+
+            Image arrow = go.transform.Find("Arrow").GetComponent<Image>();
+            arrow.sprite = ArrowSprite();
+            arrow.color = new Color(0.85f, 0.87f, 0.9f);
+            arrow.raycastTarget = false;
+            var arrowRect = (RectTransform)arrow.transform;
+            arrowRect.sizeDelta = new Vector2(10f, 6f);
+            arrowRect.anchoredPosition = new Vector2(-12f, 0f);
+
+            RectTransform template = dd.template;
+            template.sizeDelta = new Vector2(0f, maxItems * DropdownItemHeight + 4f);
+            Image templateImg = template.GetComponent<Image>();
+            templateImg.sprite = null;
+            templateImg.color = new Color(0.11f, 0.125f, 0.14f, 1f);
+            Outline outline = template.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.42f, 0.47f, 0.52f, 1f);
+            outline.effectDistance = new Vector2(1f, -1f);
+            ScrollRect scroll = template.GetComponent<ScrollRect>();
+            scroll.scrollSensitivity = 30f;
+
+            var content = (RectTransform)template.Find("Viewport/Content");
+            content.sizeDelta = new Vector2(0f, DropdownItemHeight);
+            var item = (RectTransform)content.Find("Item");
+            item.sizeDelta = new Vector2(0f, DropdownItemHeight);
+            Toggle itemToggle = item.GetComponent<Toggle>();
+            ColorBlock colors = itemToggle.colors;
+            colors.normalColor = new Color(1f, 1f, 1f, 0f);
+            colors.highlightedColor = Selected;
+            colors.pressedColor = Selected;
+            colors.selectedColor = new Color(1f, 1f, 1f, 0.06f);
+            colors.colorMultiplier = 1f;
+            itemToggle.colors = colors;
+            item.Find("Item Background").GetComponent<Image>().color = Color.white;
+
+            Image check = item.Find("Item Checkmark").GetComponent<Image>();
+            check.sprite = null;
+            check.color = Heading;
+            var checkRect = (RectTransform)check.transform;
+            checkRect.sizeDelta = new Vector2(3f, 14f);
+            checkRect.anchoredPosition = new Vector2(4f, 0f);
+
+            TextMeshProUGUI itemLabel = item.Find("Item Label").GetComponent<TextMeshProUGUI>();
+            SetupText(itemLabel, "", skin != null ? skin.label : null);
+            itemLabel.color = Color.white;
+            itemLabel.alignment = TextAlignmentOptions.MidlineLeft;
+            var itemLabelRect = (RectTransform)itemLabel.transform;
+            itemLabelRect.offsetMin = new Vector2(12f, 1f);
+            itemLabelRect.offsetMax = new Vector2(-6f, -1f);
+
+            Scrollbar bar = scroll.verticalScrollbar;
+            if (bar != null && skin != null)
+            {
+                Image track = bar.GetComponent<Image>();
+                if (track != null && skin.verticalScrollbar != null && skin.verticalScrollbar.normal != null)
+                {
+                    track.sprite = skin.verticalScrollbar.normal.background;
+                    track.type = Image.Type.Sliced;
+                }
+                Image thumb = bar.targetGraphic as Image;
+                if (thumb != null && skin.verticalScrollbarThumb != null && skin.verticalScrollbarThumb.normal != null)
+                {
+                    thumb.sprite = skin.verticalScrollbarThumb.normal.background;
+                    thumb.type = Image.Type.Sliced;
+                }
+                var barRect = (RectTransform)bar.transform;
+                barRect.sizeDelta = new Vector2(14f, barRect.sizeDelta.y);
+            }
+
+            go.AddComponent<DropdownGuard>().Dropdown = dd;
+            Layout(go, prefW, prefH, prefW < 0f ? 1f : 0f, 0f);
+            return dd;
+        }
+
+        /// <summary>Closes an open list when its dropdown goes away: TMP_Dropdown
+        /// would otherwise leave its full-screen click blocker behind.</summary>
+        private sealed class DropdownGuard : MonoBehaviour
+        {
+            internal TMP_Dropdown Dropdown;
+
+            private void OnDisable()
+            {
+                if (Dropdown != null && Dropdown.IsExpanded)
+                {
+                    Dropdown.Hide();
+                }
+            }
+        }
+
+        /// <summary>A small down-pointing triangle, drawn once.</summary>
+        private static Sprite ArrowSprite()
+        {
+            if (arrowSprite != null)
+            {
+                return arrowSprite;
+            }
+
+            const int w = 20;
+            const int h = 12;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var pixels = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                // Row y = 0 is the bottom: the tip.
+                float half = (y + 0.5f) / h * (w / 2f);
+                for (int x = 0; x < w; x++)
+                {
+                    float d = Mathf.Abs(x + 0.5f - w / 2f);
+                    float a = Mathf.Clamp01(half - d + 0.5f);
+                    pixels[y * w + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            tex.hideFlags = HideFlags.HideAndDontSave;
+            arrowSprite = Sprite.Create(tex, new Rect(0f, 0f, w, h), new Vector2(0.5f, 0.5f));
+            arrowSprite.hideFlags = HideFlags.HideAndDontSave;
+            return arrowSprite;
+        }
+
         /// <summary>The object ScrollList put under parent (the ScrollRect may be its child).</summary>
         internal static GameObject RootUnder(Component c, Transform parent)
         {

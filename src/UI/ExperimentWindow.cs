@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace TimeForScience
 {
     /// <summary>The experiments window (Space Center and editors): experiment
-    /// list on the left, Rules/Info/Parts tabs on the right, save summary below.</summary>
+    /// list on the left, Rules/Info/Parts/Simulation tabs on the right, save summary below.</summary>
     internal sealed class ExperimentWindow : MonoBehaviour
     {
         private const string LockHover = "TimeForScience_WindowHover";
@@ -21,12 +21,15 @@ namespace TimeForScience
         private const float ListWidth = 420f;
         private const float RowHeight = 22f;
         private const float ColMod = 100f;
-        private const float ColTime = 78f;
+        private const float ColTime = 92f;
         private const float ColEC = 34f;
         private const float ColBank = 40f;
         private const float SmallFont = 12f;
 
-        private enum DetailTab { Rules, Info, Parts }
+        private const float LabelColumn = 80f;
+        private const int MenuRows = 12;
+
+        private enum DetailTab { Rules, Info, Parts, Simulation }
 
         private sealed class RowView
         {
@@ -52,7 +55,7 @@ namespace TimeForScience
         private TMP_InputField searchField;
         private Toggle modifiedToggle;
         private Toggle handledToggle;
-        private TextMeshProUGUI modLabel;
+        private TMP_Dropdown modDropdown;
         private int modIndex = -1;
         private RectTransform listContent;
         private readonly List<RowView> rows = new List<RowView>();
@@ -70,6 +73,9 @@ namespace TimeForScience
         private Button resetAllButton;
 
         private readonly List<TMP_InputField> inputs = new List<TMP_InputField>();
+        private readonly List<TMP_Dropdown> detailDropdowns = new List<TMP_Dropdown>();
+        private bool pendingRebuild;
+        private bool pointerInside;
         private ExperimentInfo selected;
         private DetailTab tab = DetailTab.Rules;
         private int unitIndex;
@@ -137,6 +143,18 @@ namespace TimeForScience
             {
                 RefreshAll();
             }
+            else if (pendingRebuild)
+            {
+                RebuildDetail();
+            }
+
+            // An open menu list may reach outside the window: keep the scene locked meanwhile.
+            bool expanded = modDropdown != null && modDropdown.IsExpanded;
+            foreach (TMP_Dropdown d in detailDropdowns)
+            {
+                expanded |= d != null && d.IsExpanded;
+            }
+            SetHoverLock(pointerInside || expanded);
         }
 
         private void SetKeyboardLock(bool on)
@@ -287,8 +305,18 @@ namespace TimeForScience
             GameObject filters = Ui.Row(pane.transform, "Filters", 24f, 6f);
             modifiedToggle = Ui.Toggle(filters.transform, Localizer.Format("#LOC_T4S_FilterModified"), false, 130f, 22f, _ => ApplyFilter());
             handledToggle = Ui.Toggle(filters.transform, Localizer.Format("#LOC_T4S_FilterHandled"), false, 150f, 22f, _ => ApplyFilter());
-            Ui.Button(filters.transform, "", -1f, 22f, OnModFilterClicked, out modLabel);
-            UpdateModLabel();
+            modDropdown = Ui.Dropdown(filters.transform, -1f, 22f, MenuRows, out TextMeshProUGUI modCaption);
+            var modOptions = new List<string> { Localizer.Format("#LOC_T4S_AllMods") };
+            modOptions.AddRange(ExperimentCatalog.Mods);
+            modDropdown.AddOptions(modOptions);
+            modDropdown.value = modIndex + 1;
+            modCaption.text = modOptions[modIndex + 1];
+            modDropdown.onValueChanged.AddListener(v =>
+            {
+                modIndex = v - 1;
+                modCaption.text = modOptions[v];
+                ApplyFilter();
+            });
 
             GameObject header = Ui.Row(pane.transform, "Header", 18f, 4f);
             header.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(6, 26, 0, 0);
@@ -354,6 +382,7 @@ namespace TimeForScience
             AddTab(tabs.transform, "#LOC_T4S_TabRules", DetailTab.Rules);
             AddTab(tabs.transform, "#LOC_T4S_TabInfo", DetailTab.Info);
             AddTab(tabs.transform, "#LOC_T4S_TabParts", DetailTab.Parts);
+            AddTab(tabs.transform, "#LOC_T4S_TabSim", DetailTab.Simulation);
 
             GameObject box = Ui.Column(pane.transform, "Detail", 2f, new RectOffset(10, 6, 6, 6));
             Ui.Box(box);
@@ -397,26 +426,6 @@ namespace TimeForScience
         // ------------------------------------------------------------------
         // List
         // ------------------------------------------------------------------
-        private void OnModFilterClicked()
-        {
-            modIndex++;
-            if (modIndex >= ExperimentCatalog.Mods.Count)
-            {
-                modIndex = -1;
-            }
-            UpdateModLabel();
-            ApplyFilter();
-        }
-
-        private void UpdateModLabel()
-        {
-            string mod = modIndex < 0 ? Localizer.Format("#LOC_T4S_AllMods") : ExperimentCatalog.Mods[modIndex];
-            if (modLabel != null)
-            {
-                modLabel.text = "< " + mod + " >";
-            }
-        }
-
         private void ApplyFilter()
         {
             if (building || noMatch == null)
@@ -496,7 +505,7 @@ namespace TimeForScience
             return Localizer.Format(value ? "#LOC_T4S_Yes" : "#LOC_T4S_No");
         }
 
-        /// <summary>Short form of a rule's time: Normal, x2.5, Fixed 3d, Instant.</summary>
+        /// <summary>Short form of a rule's time: Normal, x2.5, Fixed 1h 30m, Instant.</summary>
         private static string TimeLabel(ExperimentRule rule)
         {
             switch (rule.Time)
@@ -506,12 +515,25 @@ namespace TimeForScience
                 case TimeMode.Fixed:
                     return rule.FixedTime <= 0
                         ? Localizer.Format("#LOC_T4S_TimeInstant")
-                        : Localizer.Format("#LOC_T4S_TimeFixedShort", KSPUtil.PrintTime(rule.FixedTime, 1, false));
+                        : Localizer.Format("#LOC_T4S_TimeFixedShort", ShortDuration(rule.FixedTime));
                 case TimeMode.Instant:
                     return Localizer.Format("#LOC_T4S_TimeInstant");
                 default:
                     return Localizer.Format("#LOC_T4S_TimeNormal");
             }
+        }
+
+        /// <summary>A duration in its largest unit, plus the next one when the
+        /// largest does not divide it (game calendar).</summary>
+        private static string ShortDuration(double seconds)
+        {
+            IDateTimeFormatter f = KSPUtil.dateTimeFormatter;
+            double unit = seconds >= f.Year ? f.Year
+                : seconds >= f.Day ? f.Day
+                : seconds >= f.Hour ? f.Hour
+                : seconds >= f.Minute ? f.Minute
+                : 1d;
+            return KSPUtil.PrintTime(seconds, unit > 1d && seconds % unit >= 1d ? 2 : 1, false);
         }
 
         private static string FormatNumber(double value)
@@ -583,7 +605,9 @@ namespace TimeForScience
             }
 
             building = true;
+            pendingRebuild = false;
             inputs.RemoveAll(f => f != searchField);
+            detailDropdowns.Clear();
             for (int i = detailContent.childCount - 1; i >= 0; i--)
             {
                 GameObject child = detailContent.GetChild(i).gameObject;
@@ -614,6 +638,9 @@ namespace TimeForScience
                         break;
                     case DetailTab.Parts:
                         BuildPartsTab();
+                        break;
+                    case DetailTab.Simulation:
+                        BuildSimulationTab();
                         break;
                     default:
                         BuildRulesTab();
@@ -851,11 +878,25 @@ namespace TimeForScience
                 }
             });
             inputs.Add(field);
-            Ui.Button(row.transform, "< " + Localizer.Format(UnitKeys[unitIndex]) + " >", 110f, 24f, () =>
+            TMP_Dropdown unit = Ui.Dropdown(row.transform, 110f, 24f, UnitKeys.Length, out TextMeshProUGUI unitCaption);
+            var unitOptions = new List<string>();
+            foreach (string key in UnitKeys)
             {
-                unitIndex = (unitIndex + 1) % UnitKeys.Length;
-                RebuildDetail();
-            }, out _);
+                unitOptions.Add(Localizer.Format(key));
+            }
+            unit.AddOptions(unitOptions);
+            unit.value = unitIndex;
+            unitCaption.text = unitOptions[unitIndex];
+            unit.onValueChanged.AddListener(v =>
+            {
+                if (building)
+                {
+                    return;
+                }
+                unitIndex = v;
+                pendingRebuild = true;
+            });
+            detailDropdowns.Add(unit);
             TextMeshProUGUI total = Ui.Label(row.transform, "= " + KSPUtil.PrintTime(rule.FixedTime, 3, false), -1f, 22f);
             total.color = Ui.Dim;
 
@@ -895,17 +936,10 @@ namespace TimeForScience
         // ------------------------------------------------------------------
         // Info tab
         // ------------------------------------------------------------------
-        private static readonly ExperimentSituations[] Situations =
-        {
-            ExperimentSituations.SrfLanded, ExperimentSituations.SrfSplashed,
-            ExperimentSituations.FlyingLow, ExperimentSituations.FlyingHigh,
-            ExperimentSituations.InSpaceLow, ExperimentSituations.InSpaceHigh,
-        };
-
         private static string SituationList(uint mask)
         {
             var names = new List<string>();
-            foreach (ExperimentSituations s in Situations)
+            foreach (ExperimentSituations s in Simulation.Situations)
             {
                 if ((mask & (uint)s) != 0)
                 {
@@ -924,7 +958,7 @@ namespace TimeForScience
             KeyValue(c, "#LOC_T4S_InfoId", selected.Id);
             KeyValue(c, "#LOC_T4S_InfoDefinedBy", selected.DefinitionFile != null
                 ? selected.Mod + "  <color=" + Ui.Hex(Ui.Dim) + ">(" + selected.DefinitionFile + ")</color>"
-                : selected.Mod);
+                : selected.Mod + "  <color=" + Ui.Hex(Ui.Dim) + ">(" + Localizer.Format("#LOC_T4S_InfoBuiltIn") + ")</color>");
             KeyValue(c, "#LOC_T4S_InfoBaseValue", FormatNumber(exp.baseValue));
             KeyValue(c, "#LOC_T4S_InfoCap", FormatNumber(exp.scienceCap));
             KeyValue(c, "#LOC_T4S_InfoDataScale", FormatNumber(exp.dataScale));
@@ -1014,6 +1048,338 @@ namespace TimeForScience
             TextMeshProUGUI t = Ui.Label(parent, text, width, 20f);
             t.color = color;
             t.fontSize = size;
+        }
+
+        // ------------------------------------------------------------------
+        // Simulation tab
+        // ------------------------------------------------------------------
+        private void BuildSimulationTab()
+        {
+            Transform c = detailContent;
+            if (!selected.Handled)
+            {
+                Ui.Para(c, Localizer.Format("#LOC_T4S_NotHandled"), -1f, Ui.Warn);
+                return;
+            }
+
+            ScienceExperiment exp = selected.Experiment;
+            List<SimBody> bodies = Simulation.Bodies();
+            Simulation.Normalize(exp, bodies);
+            if (Simulation.Body == null)
+            {
+                Ui.Para(c, Localizer.Format("#LOC_T4S_SimNoBodies"), -1f, Ui.Dim);
+                return;
+            }
+
+            Heading(c, "#LOC_T4S_SecLocation");
+            BuildBodyRow(c, bodies);
+            BuildSituationRow(c, exp);
+            BuildBiomeRow(c, exp);
+            BuildRunChoice(c);
+
+            Spacer(c, 4f);
+            BuildSimResult(c);
+        }
+
+        private GameObject LocationRow(Transform c, string key, float height)
+        {
+            GameObject row = Ui.Row(c, "Loc", height, 8f);
+            HorizontalLayoutGroup h = row.GetComponent<HorizontalLayoutGroup>();
+            h.childAlignment = TextAnchor.UpperLeft;
+            h.childForceExpandHeight = false;
+            TextMeshProUGUI label = Ui.Label(row.transform, key != null ? Localizer.Format(key) : "", LabelColumn, 22f);
+            label.color = Ui.Dim;
+            return row;
+        }
+
+        private void BuildBodyRow(Transform c, List<SimBody> bodies)
+        {
+            GameObject row = LocationRow(c, "#LOC_T4S_SimBody", 24f);
+            TMP_Dropdown menu = Ui.Dropdown(row.transform, 230f, 22f, MenuRows, out TextMeshProUGUI caption);
+            var options = new List<string>();
+            int current = 0;
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                SimBody b = bodies[i];
+                string indent = b.Depth > 0 ? "<space=" + (b.Depth * 1.2f).ToString("0.#", CultureInfo.InvariantCulture) + "em>" : "";
+                options.Add(indent + b.Name);
+                if (b.Body == Simulation.Body && b.Ksc == Simulation.Ksc)
+                {
+                    current = i;
+                    caption.text = b.Name;
+                }
+            }
+            menu.AddOptions(options);
+            menu.value = current;
+            menu.onValueChanged.AddListener(v =>
+            {
+                if (building || v < 0 || v >= bodies.Count)
+                {
+                    return;
+                }
+                Simulation.Body = bodies[v].Body;
+                Simulation.Ksc = bodies[v].Ksc;
+                pendingRebuild = true;
+            });
+            detailDropdowns.Add(menu);
+        }
+
+        private void BuildSituationRow(Transform c, ScienceExperiment exp)
+        {
+            GameObject row = LocationRow(c, "#LOC_T4S_SimSituation", -1f);
+            var gridGo = new GameObject("Situations", typeof(RectTransform));
+            gridGo.transform.SetParent(row.transform, false);
+            GridLayoutGroup grid = gridGo.AddComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2(112f, 22f);
+            grid.spacing = new Vector2(4f, 4f);
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 3;
+            grid.childAlignment = TextAnchor.UpperLeft;
+            Ui.Layout(gridGo, -1f, -1f, 1f, 0f);
+
+            bool any = false;
+            foreach (ExperimentSituations s in Simulation.Situations)
+            {
+                ExperimentSituations situation = s;
+                bool allowed = Simulation.Allows(exp, Simulation.Body, Simulation.Ksc, situation);
+                any |= allowed;
+                Button b = Ui.Button(gridGo.transform, Localizer.Format("#LOC_T4S_Sit_" + situation), -1f, -1f, () =>
+                {
+                    if (building || Simulation.Situation == situation)
+                    {
+                        return;
+                    }
+                    Simulation.Situation = situation;
+                    pendingRebuild = true;
+                }, out TextMeshProUGUI label);
+                Ui.SetInteractable(b, allowed);
+                if (allowed && situation == Simulation.Situation && label != null)
+                {
+                    label.color = Ui.Heading;
+                    label.fontStyle = FontStyles.Bold;
+                }
+            }
+
+            if (!any)
+            {
+                TextMeshProUGUI t = Ui.Para(c, Localizer.Format("#LOC_T4S_SimNotHere", BodyLabel()), SmallFont, Ui.Warn);
+                t.margin = new Vector4(LabelColumn + 8f, 0f, 0f, 0f);
+            }
+        }
+
+        private void BuildBiomeRow(Transform c, ScienceExperiment exp)
+        {
+            GameObject row = LocationRow(c, "#LOC_T4S_SimBiome", 24f);
+            if (!Simulation.Allows(exp, Simulation.Body, Simulation.Ksc, Simulation.Situation))
+            {
+                Ui.Label(row.transform, "-", -1f, 22f).color = Ui.Dim;
+                return;
+            }
+
+            List<SimBiome> biomes = Simulation.Biomes(Simulation.Body, Simulation.Ksc);
+            if (!Simulation.BiomeMatters(exp) || biomes.Count == 0)
+            {
+                TextMeshProUGUI t = Ui.Label(row.transform, Localizer.Format(Simulation.BiomeMatters(exp)
+                    ? "#LOC_T4S_SimNoBiomes" : "#LOC_T4S_SimBiomeIrrelevant"), -1f, 22f);
+                t.color = Ui.Dim;
+                return;
+            }
+
+            TMP_Dropdown menu = Ui.Dropdown(row.transform, 230f, 22f, MenuRows, out TextMeshProUGUI caption);
+            var options = new List<string>();
+            int current = 0;
+            for (int i = 0; i < biomes.Count; i++)
+            {
+                options.Add(biomes[i].Display);
+                if (biomes[i].Tag == Simulation.Biome)
+                {
+                    current = i;
+                }
+            }
+            menu.AddOptions(options);
+            menu.value = current;
+            caption.text = options[current];
+            menu.onValueChanged.AddListener(v =>
+            {
+                if (building || v < 0 || v >= biomes.Count)
+                {
+                    return;
+                }
+                Simulation.Biome = biomes[v].Tag;
+                pendingRebuild = true;
+            });
+            detailDropdowns.Add(menu);
+        }
+
+        private void BuildRunChoice(Transform c)
+        {
+            GameObject col = Ui.Column(c, "RunChoice", 0f, new RectOffset((int)LabelColumn + 8, 0, 2, 0));
+            ToggleGroup group = col.AddComponent<ToggleGroup>();
+            group.allowSwitchOff = false;
+            bool rnd = Simulation.HasRnD;
+            bool first = Simulation.FirstRun || !rnd;
+
+            Toggle firstRun = Ui.Toggle(col.transform, Localizer.Format("#LOC_T4S_SimFirstRun"), first, -1f, 22f, on =>
+            {
+                if (building || !on)
+                {
+                    return;
+                }
+                Simulation.FirstRun = true;
+                pendingRebuild = true;
+            });
+            firstRun.group = group;
+            Toggle collected = Ui.Toggle(col.transform, Localizer.Format("#LOC_T4S_SimCollected"), !first, -1f, 22f, on =>
+            {
+                if (building || !on)
+                {
+                    return;
+                }
+                Simulation.FirstRun = false;
+                pendingRebuild = true;
+            });
+            collected.group = group;
+            Ui.SetInteractable(collected, rnd);
+            if (!rnd)
+            {
+                Ui.Para(col.transform, Localizer.Format("#LOC_T4S_SimCollectedNoRnD"), SmallFont, Ui.Dim).margin = new Vector4(26f, 0f, 0f, 0f);
+            }
+        }
+
+        private string BodyLabel()
+        {
+            return Simulation.Ksc
+                ? Localizer.Format("#LOC_T4S_SimKscBody", Simulation.BodyName(Simulation.Body))
+                : Simulation.BodyName(Simulation.Body);
+        }
+
+        private void BuildSimResult(Transform c)
+        {
+            SimResult result = Simulation.Compute(selected);
+            if (!result.Possible)
+            {
+                return;
+            }
+
+            ExperimentRule rule = ExperimentRules.GetRule(selected.Id);
+            TimeForScienceSettings settings = HighLogic.CurrentGame?.Parameters.CustomParams<TimeForScienceSettings>();
+            float gain = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.Parameters.Career.ScienceGainMultiplier : 1f;
+            string dim = "<color=" + Ui.Hex(Ui.Dim) + ">";
+
+            GameObject box = Ui.Column(c, "Result", 2f, new RectOffset(10, 10, 6, 8));
+            Ui.Box(box);
+            Transform b = box.transform;
+
+            // Science and subject
+            string subject = result.SubjectKnown
+                ? Localizer.Format("#LOC_T4S_SimSubjectCollected", FormatScience(result.SubjectScience * gain), FormatScience(result.SubjectCap * gain))
+                : Localizer.Format("#LOC_T4S_SimSubjectFirst", FormatScience(result.SubjectCap * gain));
+            KeyValue(b, "#LOC_T4S_SimScience", "<b>" + FormatScience(result.Science * gain) + "</b>  " + dim + "(" + subject + ")</color>");
+
+            // Duration, big
+            TextMeshProUGUI duration = Ui.Label(b, result.Seconds > 0
+                ? KSPUtil.PrintTime(result.Seconds, 3, false)
+                : Localizer.Format("#LOC_T4S_TimeInstant"), -1f, 30f);
+            duration.fontSize = 22f;
+            duration.fontStyle = FontStyles.Bold;
+            duration.color = Ui.Heading;
+
+            string why = RuleDescription(rule);
+            if (rule.IsInstant)
+            {
+                why += "  ·  " + Localizer.Format("#LOC_T4S_SimInstantRule");
+            }
+            else if (result.Seconds <= 0)
+            {
+                why += "  ·  " + Localizer.Format("#LOC_T4S_SimNoScience");
+            }
+            TextMeshProUGUI whyLabel = Ui.Para(b, Localizer.Format("#LOC_T4S_SimRule", why), SmallFont, Ui.Dim);
+            whyLabel.margin = new Vector4(0f, 0f, 0f, 4f);
+
+            // Electric charge
+            string ec;
+            if (settings == null || !settings.EnableECConsumption)
+            {
+                ec = dim + Localizer.Format("#LOC_T4S_SimECOff") + "</color>";
+            }
+            else if (result.ECRate > 0f)
+            {
+                ec = Localizer.Format("#LOC_T4S_SimECValue",
+                    result.ECRate.ToString("0.00", CultureInfo.InvariantCulture),
+                    Math.Ceiling(result.ECRate * result.Seconds).ToString("0", CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                ec = dim + Localizer.Format("#LOC_T4S_SimECNone") + "</color>";
+            }
+            KeyValue(b, "#LOC_T4S_SecEC", ec);
+
+            // Banked progress
+            KeyValue(b, "#LOC_T4S_SecBank", BankText(rule, settings, result, dim));
+
+            // Notes
+            Spacer(c, 2f);
+            Ui.Para(c, Localizer.Format("#LOC_T4S_SimNoteStock"), SmallFont, Ui.Dim);
+            if (selected.Parts.Exists(p => p.Supported && p.DMagic))
+            {
+                Ui.Para(c, Localizer.Format("#LOC_T4S_SimNoteDMagic"), SmallFont, Ui.Dim);
+            }
+            if (Simulation.HasRnD && Math.Abs(gain - 1f) > 0.001f)
+            {
+                Ui.Para(c, Localizer.Format("#LOC_T4S_SimNoteGain", (gain * 100f).ToString("0", CultureInfo.InvariantCulture)), SmallFont, Ui.Dim);
+            }
+        }
+
+        private string BankText(ExperimentRule rule, TimeForScienceSettings settings, SimResult result, string dim)
+        {
+            if (settings == null || !settings.EnableBankedProgress)
+            {
+                return dim + Localizer.Format("#LOC_T4S_SimBankOff") + "</color>";
+            }
+            if (rule.IsInstant || result.Seconds <= 0)
+            {
+                return dim + Localizer.Format("#LOC_T4S_SimBankInstant") + "</color>";
+            }
+            if (!rule.Banks)
+            {
+                return dim + Localizer.Format("#LOC_T4S_SimBankNoRule") + "</color>";
+            }
+
+            int rerun = 0;
+            int supported = 0;
+            foreach (ExperimentPart part in selected.Parts)
+            {
+                if (part.Supported)
+                {
+                    supported++;
+                    if (part.Rerunnable)
+                    {
+                        rerun++;
+                    }
+                }
+            }
+            if (rerun == 0)
+            {
+                return dim + Localizer.Format("#LOC_T4S_SimBankNoRerun") + "</color>";
+            }
+            return Localizer.Format(rerun < supported ? "#LOC_T4S_SimBankSomeParts" : "#LOC_T4S_SimBankPossible");
+        }
+
+        /// <summary>The rule in words: Normal, x20, Fixed 1h, 30m (Scaled), Instant.</summary>
+        private static string RuleDescription(ExperimentRule rule)
+        {
+            if (rule.Time != TimeMode.Fixed || rule.FixedTime <= 0)
+            {
+                return TimeLabel(rule);
+            }
+            string mode = Localizer.Format(rule.FixedMode == FixedTimeMode.Always ? "#LOC_T4S_FixedAlways"
+                : rule.FixedMode == FixedTimeMode.Constant ? "#LOC_T4S_FixedConstant" : "#LOC_T4S_FixedScaled");
+            return TimeLabel(rule) + " (" + mode + ")";
+        }
+
+        private static string FormatScience(float value)
+        {
+            return value.ToString("0.0", CultureInfo.InvariantCulture);
         }
 
         // ------------------------------------------------------------------
@@ -1189,7 +1555,7 @@ namespace TimeForScience
             {
                 if (Window != null)
                 {
-                    Window.SetHoverLock(true);
+                    Window.pointerInside = true;
                 }
             }
 
@@ -1197,7 +1563,7 @@ namespace TimeForScience
             {
                 if (Window != null)
                 {
-                    Window.SetHoverLock(false);
+                    Window.pointerInside = false;
                 }
             }
         }
