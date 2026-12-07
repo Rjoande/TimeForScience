@@ -1,25 +1,35 @@
 # Changelog
 
-## v0.2.5 - Public timing API
+## v0.2.5
+
+Public timing API.
 
 - **Public API for other mods**: new `TimeForScience.TimeForScienceAPI` class with `EstimateSeconds(experiment, subject, situation)` and `FormatDuration(seconds)`. Idea by **celino**.
 - Run durations are now categorised by the experiment situation instead of the vessel situation. No change in practice: all categories still take one second per point of science.
 
-## v0.2.4 - Sandbox opt-in
+## v0.2.4
+
+Sandbox opt-in.
 
 - **Sandbox mode**: TimeForScience is now inactive by default in Sandbox games (no science to earn there, so every run cost a first-time value forever). New Difficulty Setting **Enable in Sandbox Mode**, shown only in Sandbox games, opts back in; unticking it mid-game cancels observations in progress.
 - Fixed Italian localization.
 
-## v0.2.3 - Spanish & Russian
+## v0.2.3
+
+Spanish & Russian.
 
 - Added **Spanish** (`es-es`) and **Russian** (`ru`) - thanks to **MOPC222**.
 - CKAN optimization.
 
-## v0.2.2 - Brazilian Portuguese
+## v0.2.2
+
+Brazilian Portuguese.
 
 - Added **Brazilian Portuguese** (`pt-br`) - thanks to **celino**.
 
-## v0.2.1 - Exclusion config additions and cleanup
+## v0.2.1
+
+Exclusion config additions and cleanup.
 
 ### Added
 
@@ -30,7 +40,9 @@
 
 - Internal cleanup: removed leftover development diagnostic logging (per-run/per-patch debug messages) and trimmed overly verbose code comments. No behavior change.
 
-## v0.2.0 - Banked progress and RealBattery compatibility
+## v0.2.0
+
+Banked progress and RealBattery compatibility.
 
 ### Added
 
@@ -47,7 +59,9 @@
 
 - The "Banked biomes" PAW group shows at most 6 rows per module (the rest collapse into a "+N more" line); all banked biomes still count fully toward a later Deploy regardless of whether they're shown.
 
-## v0.1.0 - First public release
+## v0.1.0
+
+First public release.
 
 ### What it is
 
