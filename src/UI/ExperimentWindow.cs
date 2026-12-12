@@ -1101,7 +1101,8 @@ namespace TimeForScience
             for (int i = 0; i < bodies.Count; i++)
             {
                 SimBody b = bodies[i];
-                string indent = b.Depth > 0 ? "<space=" + (b.Depth * 1.2f).ToString("0.#", CultureInfo.InvariantCulture) + "em>" : "";
+                // Pixels: this TMP version reads "em" as the width of one space.
+                string indent = b.Depth > 0 ? "<space=" + (b.Depth * 14).ToString(CultureInfo.InvariantCulture) + ">" : "";
                 options.Add(indent + b.Name);
                 if (b.Body == Simulation.Body && b.Ksc == Simulation.Ksc)
                 {

@@ -353,6 +353,9 @@ namespace TimeForScience
             GameObject go = TMP_DefaultControls.CreateDropdown(new TMP_DefaultControls.Resources());
             go.transform.SetParent(parent, false);
             go.transform.localScale = Vector3.one;
+            // Built on layer 0: the UI camera culls the list's own canvas there
+            // (still clickable, never drawn). Move it all, template included, to UI.
+            go.transform.SetLayerRecursive(LayerMask.NameToLayer("UI"));
             TMP_Dropdown dd = go.GetComponent<TMP_Dropdown>();
             dd.ClearOptions();
 
@@ -380,6 +383,15 @@ namespace TimeForScience
 
             RectTransform template = dd.template;
             template.sizeDelta = new Vector2(0f, maxItems * DropdownItemHeight + 4f);
+            // The list gets its own sorting canvas; on KSP's Default layer it would sit
+            // under the main canvas, unseen and unclickable. Its blocker copies this layer.
+            Canvas mainCanvas = MainCanvasUtil.MainCanvas;
+            if (mainCanvas != null)
+            {
+                Canvas listCanvas = template.GetComponent<Canvas>() ?? template.gameObject.AddComponent<Canvas>();
+                listCanvas.overrideSorting = true;
+                listCanvas.sortingLayerID = mainCanvas.sortingLayerID;
+            }
             Image templateImg = template.GetComponent<Image>();
             templateImg.sprite = null;
             templateImg.color = new Color(0.11f, 0.125f, 0.14f, 1f);
