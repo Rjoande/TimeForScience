@@ -14,7 +14,33 @@ A magnetometer reading over Kerbin takes seconds. A first survey of a distant bi
 - **Explicit cancel control**, reachable from EVA too, visible only while an observation is actually running.
 - **Optional Electric Charge consumption** (Difficulty Settings, off by default): draws EC per second proportional to the experiment's base science value. A brief power shortfall ramps progress down rather than hard-pausing it, so temporary shade or a shadowed orbit doesn't stall everything outright. The idle-button estimate can show either a total EC cost or an EC/s rate, whichever you prefer.
 - **Off in Sandbox by default**: Sandbox has no science to earn, so every experiment stays stock-instant there unless you tick *Enable in Sandbox Mode* in the Difficulty Settings.
-- **Configurable exclusions**: crew report, EVA report and surface sample stay quick/free by default; add your own custom or modded experiment IDs to `Config/Exclusions.cfg` to exclude them from the timer and/or from EC consumption too.
+- **Optional banked progress** (Difficulty Settings, off by default): time spent over other biomes while an observation runs is credited to them instead of being lost, so a later run there starts partway through. Needs a rerunnable experiment and a science container on board.
+- **Rules for each experiment**, changed in game from the Experiments window (see below). By default EVA reports, EVA science and surface samples are instant, and crew reports take time but draw no Electric Charge.
+
+## The Experiments window
+
+Open it from the toolbar at the Space Center or in the VAB/SPH. It lists every experiment installed, with search and filters; the ones TimeForScience doesn't time (such as Breaking Ground's) are greyed out. Pick one to see:
+
+- **Rules**: how long it takes, whether it draws Electric Charge, whether it banks progress.
+  - *Normal*: proportional to the science, as described above.
+  - *Multiplier*: the normal time, scaled. Try x100 for a telescope meant for long observations.
+  - *Fixed*: a duration of your choice, either shorter on repeated runs (*Scaled*), always in full while there is science left (*Constant*), or in full even with no science left (*Always*).
+  - *Instant*: stock behaviour.
+- **Info**: where the experiment can run, where the biome matters, and its base values.
+- **Parts**: the installed parts that carry it.
+- **Simulation**: pick a body, situation and biome to see the science, the duration and the Electric Charge cost of a run there. With ResearchBodies, undiscovered bodies stay hidden.
+
+Rules apply to every vessel and every save of the KSP install, from the next run you start. They are saved in `GameData/TimeForScience/PluginData/ExperimentRules.txt`: keep that file if you replace the mod's folder by hand.
+
+`[x]_Science!` and this window complement each other: the first answers "what can I do here, and what is still missing?", the second "where can I do this, and what will it cost me?".
+
+### Updating from 0.2.x
+
+`Config/Exclusions.cfg` is no longer used. If you update by hand and the file is still there, its settings are imported at the first start. CKAN removes the old file when it updates the mod: if you had edited it, write down your changes first and set them again in the window.
+
+### For modders and modpack authors
+
+Default rules are `TIMEFORSCIENCE_DEFAULT` nodes, one per `experimentID`: add your own or patch them with ModuleManager. Fields and examples are in `Config/Defaults.cfg`. A new default never overrides a rule the player has changed. `TIMEFORSCIENCE_EXCLUSION` nodes are no longer read, apart from the import above.
 
 ## Compatibility
 
@@ -32,13 +58,14 @@ Works with stock science modules plus:
 ## Requirements
 
 - Kerbal Space Program 1.12.5
-- [Harmony 2](https://github.com/KSPModdingLibs/HarmonyKSP) (hard dependency)
+- [Harmony 2](https://github.com/KSPModdingLibs/HarmonyKSP)
+- [Toolbar Controller](https://github.com/linuxgurugamer/ToolbarControl), which in turn needs [ClickThroughBlocker](https://github.com/linuxgurugamer/ClickThroughBlocker)
 
 ## Installation
 
-Available through [CKAN](https://github.com/KSP-CKAN/CKAN) (search for "Time For Science"), which also installs Harmony 2 for you.
+Available through [CKAN](https://github.com/KSP-CKAN/CKAN) (search for "Time For Science"), which also installs the required mods for you.
 
-To install manually, copy the contents of this repository into your `GameData` folder, so you end up with `GameData/TimeForScience/...`. Make sure Harmony 2 is installed alongside it.
+To install manually, download the zip from the [latest release](https://github.com/Rjoande/TimeForScience/releases/latest) and copy its `GameData/TimeForScience` folder into your `GameData`. Install the required mods alongside it.
 
 ## Known limitations
 

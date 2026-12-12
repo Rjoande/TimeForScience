@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.3.0
+
+### Added
+- Experiments window, from the toolbar at the Space Center and in the VAB/SPH: lists every installed experiment and lets you change its rules.
+- Experiment rules: normal, multiplied, fixed or instant time, plus whether it draws Electric Charge and banks progress.
+- Simulation tab: science, duration and Electric Charge cost of a run for any body, situation and biome.
+- Info and Parts tabs: where an experiment can run and which installed parts carry it.
+
+### Changed
+- Toolbar Controller is now required.
+- Rules set in the window replace `Config/Exclusions.cfg`; if the old file is still there, its settings are imported at the first start.
+- Times follow the game's own format and calendar (`1h, 12m, 54s`).
+
+### For modders
+- `TIMEFORSCIENCE_DEFAULT` nodes set the default rule of an experiment and replace `TIMEFORSCIENCE_EXCLUSION`.
+
 ## v0.2.5
 
 Public timing API.
