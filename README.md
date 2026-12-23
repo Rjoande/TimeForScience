@@ -1,5 +1,10 @@
 # Time For Science
 
+![TimeForScience](https://rjoande.github.io/headers/timeforscience.jpg)
+
+[![CKAN](https://img.shields.io/badge/CKAN-indexed-3fa34d?labelColor=1b2130)](https://github.com/KSP-CKAN/CKAN-meta/tree/master/TimeForScience)
+[![Version](https://img.shields.io/github/v/release/Rjoande/TimeForScience?include_prereleases&label=version&labelColor=1b2130&color=f2a541)](https://github.com/Rjoande/TimeForScience/releases)
+
 A Kerbal Space Program mod that makes science experiments take real time to complete, proportional to the science they'll actually yield, instead of finishing the instant you click Deploy.
 
 A magnetometer reading over Kerbin takes seconds. A first survey of a distant biome on Eve takes minutes. Run it again once the subject's mostly tapped out and it's over almost instantly, handy for "be at this exact point" contracts. And it all keeps running while you warp away or switch vessels.
