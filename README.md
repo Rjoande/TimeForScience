@@ -1,5 +1,3 @@
-# Time For Science
-
 ![TimeForScience](https://rjoande.github.io/headers/timeforscience.jpg)
 
 [![CKAN](https://img.shields.io/badge/CKAN-indexed-3fa34d?labelColor=1b2130)](https://github.com/KSP-CKAN/CKAN-meta/tree/master/TimeForScience)
