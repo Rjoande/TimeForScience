@@ -115,6 +115,11 @@ a nickname is fine. Files are deleted once the issue is closed.
 
 [MIT](LICENSE).
 
+Kerbal Space Program, the Kerbals and all related characters, names, marks
+and settings belong to their respective owners. They appear here as fan
+content and are not covered by this license. This project is not affiliated
+with or endorsed by the owners of Kerbal Space Program.
+
 ## Credits
 
 Author: Rjoande. Built with the help of Claude Code.
